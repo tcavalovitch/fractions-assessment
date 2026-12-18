@@ -4,7 +4,7 @@ You have two classes of 21. Students open the worksheet from **their class's lin
 
 | Page | Who uses it | Address once GitHub Pages is on |
 |---|---|---|
-| `index.html` | Students, through their class's link | Copy each class's link from **Class links** in the dashboard |
+| `index.html` | Students, through their class's link | Copy each class's link from **Student links** in the dashboard |
 | `teacher.html` | You | https://tcavalovitch.github.io/fractions-assessment/teacher.html |
 
 To look around before any student turns in, open https://tcavalovitch.github.io/fractions-assessment/teacher.html?sample. It shows made-up students.
@@ -15,7 +15,7 @@ To look around before any student turns in, open https://tcavalovitch.github.io/
 2. **Create the private answers repository**: [create fractions-assessment-answers](https://github.com/new?name=fractions-assessment-answers&visibility=private). Keep it **Private**.
 3. **Make the answers key**: [make the key](https://github.com/settings/personal-access-tokens/new?name=Fractions%20answers&description=Lets%20the%20fractions%20worksheet%20save%20turn-ins&expires_in=366&issues=write). The name, a one-year expiry and **Issues: Read and write** are filled in. Under **Repository access**, choose **Only select repositories** and pick **fractions-assessment-answers**. Click **Generate token** and copy it. It starts with `github_pat_`.
 4. **Open the dashboard** (`teacher.html`), paste the key, and click **Open dashboard**.
-5. Click **Class links**. Post **Class 1's student link** in Class 1's Canvas and **Class 2's student link** in Class 2's Canvas. Bookmark your **private dashboard link**, which opens the dashboard without typing the key.
+5. Click **Student links** (top right of the dashboard). Post **Class 1's student link** in Class 1's Canvas and **Class 2's student link** in Class 2's Canvas. Bookmark your **private dashboard link**, which opens the dashboard without typing the key.
 
 ## How the key keeps answers private
 
@@ -51,6 +51,8 @@ Open that student in the dashboard and click **Remove this turn-in**. This close
 Questions, pictures, the answer key and scoring live in `fractions-bank.js`. The worksheet and the dashboard both read that file, so they always match.
 
 ## If something doesn't work
+
+- **A button does nothing right after an update:** reload the page with **Ctrl+Shift+R** (Chromebook or Windows) or **Cmd+Shift+R** (Mac).
 
 - **A student sees "This link can't turn in work":** they opened the plain address. Give them their class's link. Their answers stay saved on their computer.
 - **A student opened a link without a class:** the turn-in box asks them to tap Class 1 or Class 2.

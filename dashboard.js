@@ -307,13 +307,16 @@
       ? '<select id="sort" aria-label="Order students"><option value="number"' + (S.sort === 'number' ? ' selected' : '') + '>Number order</option><option value="score"' + (S.sort === 'score' ? ' selected' : '') + '>Lowest score first</option><option value="time"' + (S.sort === 'time' ? ' selected' : '') + '>Newest turn-in first</option></select>'
       : '<select id="qsort" aria-label="Order questions"><option value="order"' + (S.qsort === 'order' ? ' selected' : '') + '>Question order</option><option value="hard"' + (S.qsort === 'hard' ? ' selected' : '') + '>Hardest first</option></select>';
     return '<div class="bar"><nav class="tabs" aria-label="Views"><a href="#/"' + (tab === 'grid' ? ' aria-current="page"' : '') + '>Class grid</a><a href="#/questions"' + (tab === 'questions' ? ' aria-current="page"' : '') + '>By question</a></nav>' +
-      '<div class="tools">' + tools + (S.source === 'github' ? '<button class="btn" data-action="links">Class links</button>' : '') +
+      '<div class="tools">' + tools + (S.source === 'github' ? '<button class="btn" data-action="links">Student links</button>' : '') +
       '<button class="btn" data-action="csv">Download CSV</button><button class="btn" data-action="print-all">Print all</button></div></div>';
   }
   function emptyHTML() {
     if (S.source === 'files') return '<div class="empty"><h3>No worksheet answers in these files</h3><p>Choose the .json backup files that students downloaded from the worksheet.</p></div>';
-    return '<div class="empty"><h3>No turn-ins yet' + (classOptions().length > 1 ? ' from ' + esc(currentClass().name) : '') + '</h3><p>When students click <b>Turn in to my teacher</b>, their work shows up here. Leave this page open; it checks for new work every 45 seconds.' +
-      (S.source === 'github' ? ' Students need the student link from <b>Class links</b>.' : '') + '</p></div>';
+    const c = currentClass(), key = S.source === 'github' ? savedKey() : '';
+    const link = key && CLASSES.some(x => x.id === c.id)
+      ? '<p>Post this link in ' + esc(CLASSES.length > 1 ? c.name + '\'s' : 'your') + ' Canvas so students can turn in:</p><div class="copyrow"><input id="empty-link" readonly aria-label="Student link" value="' + esc(G.studentLink(key, c.id)) + '"><button class="btn" type="button" data-copy="empty-link">Copy</button></div><p class="mini-note" id="empty-msg" role="status"></p>'
+      : '';
+    return '<div class="empty"><h3>No turn-ins yet' + (classOptions().length > 1 ? ' from ' + esc(c.name) : '') + '</h3><p>When students click <b>Turn in to my teacher</b>, their work shows up here. Leave this page open; it checks for new work every 45 seconds.</p>' + link + '</div>';
   }
 
   /* ---------- class grid (main view) ---------- */
@@ -634,7 +637,7 @@
       '<li>Make sure the private repository <b>' + esc(short) + '</b> exists. <a href="' + esc(newRepo) + '" target="_blank" rel="noopener">Create it on GitHub</a> if you haven\'t yet. Keep it <b>Private</b>.</li>' +
       '<li><a href="' + esc(newKey) + '" target="_blank" rel="noopener">Make the answers key on GitHub</a>. The name, the one-year expiry and <b>Issues: Read and write</b> are filled in for you. Under <b>Repository access</b>, choose <b>Only select repositories</b> and pick <b>' + esc(short) + '</b>. Click <b>Generate token</b> and copy it. It starts with <code>github_pat_</code>.</li>' +
       '<li>Paste the key above and click <b>Open dashboard</b>.</li>' +
-      '<li>Click <b>Class links</b> and post each class\'s <b>student link</b> in that class\'s Canvas. Bookmark your <b>private dashboard link</b>.</li></ol>' +
+      '<li>Click <b>Student links</b> and post each class\'s <b>student link</b> in that class\'s Canvas. Bookmark your <b>private dashboard link</b>.</li></ol>' +
       '<p class="mini-note">The key only works on ' + esc(short) + ', and only for turn-ins. It never goes into your public site. Students get it inside the student link, so share that link only with your class. When the key expires in a year, make a new one and post the new student link.</p></div></details></section>';
     const box = $('#key'); if (box) box.focus();
   }
@@ -642,6 +645,11 @@
   /* ---------- class links dialog ---------- */
   function openLinks() {
     const key = savedKey(); if (!key) return;
+    const dlg = $('#dlg-links');
+    if (dlg && !$('#links-body')) { // an older copy of the page is still in the browser: rebuild the inside of the dialog
+      dlg.innerHTML = '<div class="dlg"><h2 id="links-title">Student links</h2><div id="links-body"></div><p class="mini-note" id="links-msg" role="status"></p><div class="actions"><button class="btn" type="button" data-close>Close</button></div></div>';
+    }
+    if (!dlg || !$('#links-body')) { window.alert('Please reload this page with Ctrl+Shift+R (Cmd+Shift+R on a Mac), then try again.'); return; }
     const many = CLASSES.length > 1;
     $('#links-body').innerHTML = CLASSES.map(c =>
       '<p class="lab">' + (many ? esc(c.name) + ': student link (post it in ' + esc(c.name) + '\'s Canvas)' : 'Student link: post this in Canvas') + '</p>' +
@@ -650,10 +658,11 @@
       '<p class="lab">Your private dashboard link: bookmark it, don\'t share it</p>' +
       '<div class="copyrow"><input id="link-dash" readonly aria-label="Private dashboard link" value="' + esc(G.dashboardLink(key)) + '"><button class="btn" type="button" data-copy="link-dash">Copy</button></div>';
     $('#links-msg').textContent = '';
-    $('#dlg-links').showModal();
+    if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
   }
   async function copyField(id) {
-    const box = document.getElementById(id), msg = $('#links-msg');
+    const box = document.getElementById(id), msg = (box && box.closest('dialog')) ? $('#links-msg') : $('#empty-msg');
+    if (!box || !msg) return;
     try { await navigator.clipboard.writeText(box.value); msg.textContent = 'Copied.'; }
     catch (e) { box.focus(); box.select(); msg.textContent = 'Press Ctrl+C (or Cmd+C) to copy the selected link.'; }
   }
