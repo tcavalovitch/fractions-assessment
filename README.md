@@ -47,7 +47,7 @@ Open that student in the dashboard and click **Remove this turn-in**. This close
 
 ## Changing questions
 
-Questions, pictures, the answer key and scoring live in `js/fractions-bank.js`. The worksheet and the dashboard both read that file, so they always match.
+Questions, pictures, the answer key and scoring live in `fractions-bank.js`. The worksheet and the dashboard both read that file, so they always match.
 
 ## If something doesn't work
 
@@ -60,11 +60,11 @@ Questions, pictures, the answer key and scoring live in `js/fractions-bank.js`. 
 ## Files
 
 ```
-index.html               student worksheet
-teacher.html             Teacher Dashboard
-config.js                settings (no keys or passwords)
-js/fractions-bank.js     questions, answer key, scoring (shared)
-js/github-store.js       saves and reads turn-ins in the private repository
-js/dashboard.js          Teacher Dashboard
-js/sample-data.js        made-up students for the preview
+index.html          student worksheet
+teacher.html        Teacher Dashboard
+config.js           settings (no keys or passwords)
+fractions-bank.js   questions, answer key, scoring (shared)
+github-store.js     saves and reads turn-ins in the private repository
+dashboard.js        Teacher Dashboard
+sample-data.js      made-up students for the preview
 ```
