@@ -10,8 +10,8 @@
       return ((t ^ t >>> 14) >>> 0) / 4294967296;
     };
   }
-  // Student numbers 1-21; numbers 8 and 15 have not turned in yet.
-  const NUMBERS = Array.from({ length: 21 }, (_, k) => k + 1).filter(n => n !== 8 && n !== 15);
+  // Each class has numbers 1 to its size. A few numbers in each class have not turned in yet.
+  const NOT_YET = [[8, 15], [3], [5, 11, 19]];
   // Common wrong answers, first one most likely (typical fraction misconceptions)
   const WRONG = {
     1: ['B', 'C'], 2: ['A', 'C'], 3: ['D', 'A'], 4: ['C', 'B'], 5: ['D', 'B'], 6: ['A', 'D'], 8: ['B', 'D'], 9: ['B', 'C'],
@@ -36,11 +36,15 @@
   const BAD_PAIRS = ['2,4,2,4', '1,2,2,3', '2,3,3,4', '2,4,3,5'];
 
   function build(now) {
-    const r = rng(1218);
-    const pick = a => a[Math.floor(r() * a.length)];
-    const weighted = a => (r() < .65 ? a[0] : pick(a));
+    const classes = global.GitHubStore ? global.GitHubStore.classes() : [{ id: '1', name: 'Class 1', size: 21 }];
     const end = (now || new Date()).getTime();
     const entries = [];
+    classes.forEach((cls, ci) => {
+    const r = rng(1218 + ci * 97);
+    const pick = a => a[Math.floor(r() * a.length)];
+    const weighted = a => (r() < .65 ? a[0] : pick(a));
+    const missing = NOT_YET[ci % NOT_YET.length];
+    const NUMBERS = Array.from({ length: cls.size }, (_, k) => k + 1).filter(n => !missing.includes(n));
     NUMBERS.forEach((num, idx) => {
       const ability = .38 + .58 * ((idx * 7) % 16) / 15;
       const tries = (idx === 3 || idx === 11) ? 2 : 1;
@@ -86,7 +90,8 @@
           receivedAt: submitted.toISOString(),
           payload: {
             type: 'submission', sample: true, assessmentId: B.id, assessmentTitle: B.title, assessmentVersion: B.version,
-            submissionId: 'sample-' + (idx + 1) + '-' + t + '-' + Math.floor(r() * 1e6).toString(36), deviceId: 'sample-device-' + (idx + 1),
+            submissionId: 'sample-' + cls.id + '-' + num + '-' + t + '-' + Math.floor(r() * 1e6).toString(36), deviceId: 'sample-device-' + cls.id + '-' + num,
+            classId: cls.id, className: cls.name,
             studentNumber: num, attempt: t, startedAt: (base || started).toISOString(), submittedAt: submitted.toISOString(),
             clientScore: { correct: score.correct, total: score.total, answered: score.answered }, scoreChecks: checks,
             responses: resp
@@ -94,6 +99,7 @@
         });
         base = base || started;
       }
+    });
     });
     return entries;
   }

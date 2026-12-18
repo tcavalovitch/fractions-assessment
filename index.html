@@ -53,6 +53,13 @@ button.action.secondary{background:#eef0fb;border:1px solid #d6dbf0;color:#28356
 button.action.secondary:hover{background:#e2e6f8}
 #student{min-width:0!important;width:96px;font-size:22px!important;font-weight:800;text-align:center;letter-spacing:.04em}
 #student::placeholder{font-size:15px;font-weight:500;letter-spacing:0}
+.class-label{font-weight:800;color:#3d37b8;background:#efeefe;border-radius:9px;padding:6px 11px}
+.class-label:empty{display:none}
+.ti-class{font-size:16px;margin:12px 0 4px}
+.ti-classes{margin:14px 0 6px;display:flex;flex-direction:column;gap:8px}
+.ti-classes>div{display:flex;flex-wrap:wrap;gap:8px}
+.ti-classes button{border:2px solid #cfd8e8;background:#fff;color:#18243a;border-radius:12px;padding:12px 18px;font-size:17px;font-weight:800;cursor:pointer;min-width:120px}
+.ti-classes button[aria-pressed="true"]{border-color:#514bd2;background:#efeefe;color:#3d37b8}
 .ti-name input#ti-number{width:120px;font-size:28px;font-weight:800;text-align:center}
 button.action.turnin{background:#1f8a5b;border-color:#1f8a5b;box-shadow:0 3px 0 #146343}
 button.action.turnin:hover{background:#18764d}
@@ -85,15 +92,13 @@ button.action.turnin.pulse{animation:tipulse 1.2s ease-in-out 2}
 .ti-details code{display:block;white-space:pre-wrap;word-break:break-word;margin-top:6px;background:#f4f6fb;padding:8px;border-radius:8px}
 @media print{.turnin-status{border:0!important;padding:0!important;background:none!important}#turnin-dialog{display:none!important}}
 @media (prefers-reduced-motion:reduce){.ti-spin,button.action.turnin.pulse{animation:none}}
-</style></head><body><header><h1>Topic 12 & 13 · Fractions</h1><p>Digital math worksheet • 23 questions • Answer, draw, and explain your thinking</p></header><main><div class="toolbar"><label for="student">My student number</label><input id="student" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="1 to 21"><span class="muted" id="save">Answers save automatically on this device.</span></div><div class="warn"><b>Start:</b> type your student number at the top. <b>When you finish:</b> click <b>Turn in to my teacher</b> at the bottom of the page.</div><div id="questions"></div><div class="actions toolbar"><button class="action turnin" id="turnin" type="button">Turn in to my teacher</button><button class="action secondary" id="grade">Calculate automatic score</button><button class="action secondary" id="download">Download answer backup (JSON)</button><button class="action secondary" id="print">Save completed work as PDF for Canvas</button><button class="action secondary" id="reset">Start over</button></div><div id="turnin-status" class="turnin-status" role="status" aria-live="polite"></div><div class="result" id="result" aria-live="polite"></div><footer>Recreated digital fraction models. When you finish, click the green Turn in to my teacher button.</footer></main><dialog id="turnin-dialog" aria-labelledby="ti-title"></dialog><script src="config.js"></script><script src="fractions-bank.js"></script><script src="github-store.js"></script><script>
+</style></head><body><header><h1>Topic 12 & 13 · Fractions</h1><p>Digital math worksheet • 23 questions • Answer, draw, and explain your thinking</p></header><main><div class="toolbar"><label for="student">My student number</label><input id="student" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="1 to 21"><span id="class-label" class="class-label"></span><span class="muted" id="save">Answers save automatically on this device.</span></div><div class="warn"><b>Start:</b> type your student number at the top. <b>When you finish:</b> click <b>Turn in to my teacher</b> at the bottom of the page.</div><div id="questions"></div><div class="actions toolbar"><button class="action turnin" id="turnin" type="button">Turn in to my teacher</button><button class="action secondary" id="grade">Calculate automatic score</button><button class="action secondary" id="download">Download answer backup (JSON)</button><button class="action secondary" id="print">Save completed work as PDF for Canvas</button><button class="action secondary" id="reset">Start over</button></div><div id="turnin-status" class="turnin-status" role="status" aria-live="polite"></div><div class="result" id="result" aria-live="polite"></div><footer>Recreated digital fraction models. When you finish, click the green Turn in to my teacher button.</footer></main><dialog id="turnin-dialog" aria-labelledby="ti-title"></dialog><script src="config.js"></script><script src="fractions-bank.js"></script><script src="github-store.js"></script><script>
 const STORAGE='fractions-topic12-13-drag-v3';let state={number:'',answers:{},writing:{},drawings:{},lines:{},symbols:{},scoreChecks:[],submissions:[],pending:null,startedAt:null};try{state={...state,...JSON.parse(localStorage.getItem(STORAGE)||'{}')}}catch(e){};
 const {stems:REWRITTEN_STEMS,meta:META,visuals:VISUALS,options:OPTION_LABELS,stackedFractions}=FractionsBank;
-const CONFIG=window.ASSESSMENT_CONFIG||{};const SHOW_SCORE=CONFIG.showScoreBeforeSubmit!==false;const CLASS_SIZE=Math.max(1,Math.min(99,Number(CONFIG.classSize)||21));
-function studentNumber(v){const n=Number(String(v==null?'':v).replace(/\D/g,''));return Number.isInteger(n)&&n>=1&&n<=CLASS_SIZE?n:null}
+const CONFIG=window.ASSESSMENT_CONFIG||{};const SHOW_SCORE=CONFIG.showScoreBeforeSubmit!==false;
 function makeId(){try{if(window.crypto&&crypto.randomUUID)return crypto.randomUUID()}catch(e){}return 'id-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,12)}
 function deviceId(){const K='fractions-worksheet-device';try{let v=localStorage.getItem(K);if(!v){v=makeId();localStorage.setItem(K,v)}return v}catch(e){return 'unknown-device'}}
 function logScoreCheck(via){const s=FractionsBank.scoreAll(state);state.scoreChecks=(state.scoreChecks||[]).concat([{at:new Date().toISOString(),correct:s.correct,total:s.total,via}]).slice(-50);save()}
-function buildPayload(type){const s=FractionsBank.scoreAll(state);return{type,assessmentId:FractionsBank.id,assessmentTitle:FractionsBank.title,assessmentVersion:FractionsBank.version,submissionId:makeId(),deviceId:deviceId(),studentNumber:studentNumber(state.number),attempt:(state.submissions||[]).length+1,startedAt:state.startedAt||null,submittedAt:new Date().toISOString(),clientScore:{correct:s.correct,total:s.total,answered:s.answered},answeredCount:s.details.filter(d=>d.answered).length,questionCount:FractionsBank.count,scoreChecks:(state.scoreChecks||[]).slice(-50),responses:{answers:state.answers||{},writing:state.writing||{},lines:state.lines||{},symbols:state.symbols||{}},userAgent:String(navigator.userAgent||'').slice(0,160)}}
 function fractionInput(id){let wrap=document.createElement('div');wrap.className='fraction-entry';wrap.setAttribute('aria-label','Two equivalent fractions');let current=(state.writing[id]||'').split(',');for(let j=0;j<2;j++){if(j){let eq=document.createElement('span');eq.className='fraction-equals';eq.textContent='=';wrap.append(eq)}let f=document.createElement('div');f.className='fraction-input-pair';for(let k=0;k<2;k++){let input=document.createElement('input');input.type='number';input.min='0';input.max='99';input.step='1';input.inputMode='numeric';input.placeholder=k?'Den.':'Num.';input.setAttribute('aria-label','Fraction '+(j+1)+' '+(k?'denominator':'numerator'));input.value=current[j*2+k]||'';input.addEventListener('input',()=>{state.writing[id]=[...wrap.querySelectorAll('input')].map(x=>x.value).join(',');save()});f.append(input)}wrap.append(f)}return wrap}
 const $=s=>document.querySelector(s);function save(){if(!state.startedAt)state.startedAt=new Date().toISOString();try{localStorage.setItem(STORAGE,JSON.stringify(state));$('#save').textContent='Saved on this device ✓'}catch(e){$('#save').textContent='Device storage unavailable. Download your work.'}}
 delete state.name;$('#student').value=state.number||'';$('#student').addEventListener('input',e=>{const v=String(e.target.value).replace(/\D/g,'').slice(0,2);e.target.value=v;state.number=v;save()});
@@ -108,8 +113,8 @@ wrap.querySelectorAll('.draggable-tool').forEach(t=>{t.addEventListener('dragsta
 
 build();
 function score(){const s=FractionsBank.scoreAll(state);return{correct:s.correct,answered:s.answered,total:s.total,details:s.details.filter(d=>d.auto).map(d=>({question:d.q,answer:d.text||'Not answered',correct:d.correct}))}}
-function feedback(){const s=score();const r=$('#result');r.classList.add('show');r.innerHTML='<h2>Student number: '+(studentNumber(state.number)||'not entered')+'</h2><h2>Selected-response results</h2><p><strong>'+s.correct+' of '+s.total+' correct</strong> ('+Math.round(s.correct/s.total*100)+'%). You answered '+s.answered+' of '+s.total+' automatically scored questions.</p><p>Written explanations and drawings still need teacher grading. This is not a final assessment grade.</p><p class="muted">Download your worksheet to turn in all answers and any drawings.</p>';for(let d of s.details){$('#s'+d.question).innerHTML='<span class="feedback '+(d.correct?'good':'bad')+'">'+(d.correct?'✓ Correct':'Review this answer')+'</span>'}r.scrollIntoView({behavior:'smooth',block:'start'})}$('#grade').onclick=()=>{logScoreCheck('check');feedback()};
-function download(){let payload=buildPayload('backup');let blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});let url=URL.createObjectURL(blob);let a=document.createElement('a');a.href=url;a.download='Fractions_Worksheet_Student_'+(studentNumber(state.number)||'unknown')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000)}$('#download').onclick=download;$('#print').onclick=()=>{if(SHOW_SCORE){logScoreCheck('print');feedback()}document.body.classList.add('printing');window.print();};window.addEventListener('afterprint',()=>document.body.classList.remove('printing'));$('#reset').onclick=()=>{if(confirm('Clear all answers and drawings on this device?')){localStorage.removeItem(STORAGE);location.reload()}};
+function feedback(){const s=score();const r=$('#result');r.classList.add('show');r.innerHTML='<h2>'+(typeof studentLabel==='function'?studentLabel():'Student')+'</h2><h2>Selected-response results</h2><p><strong>'+s.correct+' of '+s.total+' correct</strong> ('+Math.round(s.correct/s.total*100)+'%). You answered '+s.answered+' of '+s.total+' automatically scored questions.</p><p>Written explanations and drawings still need teacher grading. This is not a final assessment grade.</p><p class="muted">Download your worksheet to turn in all answers and any drawings.</p>';for(let d of s.details){$('#s'+d.question).innerHTML='<span class="feedback '+(d.correct?'good':'bad')+'">'+(d.correct?'✓ Correct':'Review this answer')+'</span>'}r.scrollIntoView({behavior:'smooth',block:'start'})}$('#grade').onclick=()=>{logScoreCheck('check');feedback()};
+function download(){let payload=buildPayload('backup');let blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});let url=URL.createObjectURL(blob);let a=document.createElement('a');a.href=url;a.download='Fractions_Worksheet_'+(typeof fileLabel==='function'?fileLabel():'Student')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000)}$('#download').onclick=download;$('#print').onclick=()=>{if(SHOW_SCORE){logScoreCheck('print');feedback()}document.body.classList.add('printing');window.print();};window.addEventListener('afterprint',()=>document.body.classList.remove('printing'));$('#reset').onclick=()=>{if(confirm('Clear all answers and drawings on this device?')){localStorage.removeItem(STORAGE);location.reload()}};
 </script><script>
 (function(){
  const root=document.querySelector('#questions');if(!root)return;
@@ -130,86 +135,4 @@ function download(){let payload=buildPayload('backup');let blob=new Blob([JSON.s
  const observer=new MutationObserver(()=>update());observer.observe(root,{subtree:true,attributes:true,attributeFilter:['class']});
  show(0);
 })();
-</script><script>
-/* Turn in to my teacher: saves the whole worksheet in the teacher's private GitHub repository. */
-(function(){
-  const dlg=document.getElementById('turnin-dialog'),btn=document.getElementById('turnin'),statusEl=document.getElementById('turnin-status');
-  if(!dlg||!btn)return;
-  const fromLink=GitHubStore.takeKeyFromLink();
-  if(fromLink&&GitHubStore.looksLikeKey(fromLink))GitHubStore.saveWorksheetKey(fromLink);
-  const classKey=()=>GitHubStore.worksheetKey();
-  let busy=false,lastError=null;
-  if(!SHOW_SCORE){const g=document.getElementById('grade');if(g)g.hidden=true}
-  document.querySelectorAll('#questions textarea').forEach(t=>{t.maxLength=3000});
-  const numBox=document.getElementById('student');if(numBox)numBox.placeholder='1 to '+CLASS_SIZE;
-  const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const when=iso=>{try{return new Date(iso).toLocaleString([],{weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})}catch(e){return String(iso)}};
-  const receipt=id=>GitHubStore.receiptOf(id);
-  function paintStatus(){
-    const subs=state.submissions||[];
-    if(state.pending){statusEl.className='turnin-status warn-status';statusEl.innerHTML='<b>Not turned in yet.</b> Your last try did not reach your teacher. Click <b>Turn in to my teacher</b> to try again.'}
-    else if(subs.length){const last=subs[subs.length-1];statusEl.className='turnin-status ok-status';statusEl.innerHTML='<b>✓ Turned in</b> '+esc(when(last.at))+' · receipt <b>'+esc(receipt(last.id))+'</b>. If you change an answer, turn it in again.'}
-    else{statusEl.className='turnin-status';statusEl.textContent=''}
-  }
-  function view(html){dlg.innerHTML='<div class="ti-body">'+html+'</div>';const f=dlg.querySelector('[data-focus]')||dlg.querySelector('button');if(f)setTimeout(()=>f.focus(),30)}
-  function confirmView(){
-    const s=FractionsBank.scoreAll(state);const answered=s.details.filter(d=>d.answered).length;
-    const blanks=s.details.filter(d=>!d.answered).map(d=>d.q);
-    const noExplain=!blanks.includes(20)&&!String((state.writing||{})[20]||'').trim();
-    const chips=blanks.map(q=>'<button type="button" data-go="'+q+'" aria-label="Go to question '+q+'">'+q+'</button>').join('')+(noExplain?'<button type="button" data-go="20" aria-label="Go to question 20 explanation">20 (explain)</button>':'');
-    const n=studentNumber(state.number);
-    view('<h2 id="ti-title">Ready to turn in?</h2>'+
-      '<label class="ti-name">Your student number (1 to '+CLASS_SIZE+')<input id="ti-number" inputmode="numeric" autocomplete="off" maxlength="2" value="'+(n||'')+'"'+(n?'':' data-focus')+'></label>'+
-      '<p>You answered <b>'+answered+' of '+FractionsBank.count+'</b> questions.</p>'+
-      (chips?'<div class="ti-blanks"><b>Still blank:</b> '+chips+'<div class="ti-hint">Tap a number to go back to it.</div></div>':'<p class="ti-good">Every question has an answer. Nice work!</p>')+
-      '<p class="ti-err" id="ti-err" role="alert"></p>'+
-      '<div class="ti-actions"><button type="button" class="action secondary" data-close>Go back</button><button type="button" class="action turnin" data-send'+(n?' data-focus':'')+'>Turn it in</button></div>');
-  }
-  function noKeyView(){view('<h2 id="ti-title">This link can\'t turn in work</h2><p>This copy of the worksheet doesn\'t have your class\'s turn-in link. Ask your teacher for the class link and open the worksheet from it. Your answers are saved on this computer, so you won\'t lose them.</p><div class="ti-actions"><button type="button" class="action secondary" data-close>Close</button><button type="button" class="action secondary" data-pdf>Save as PDF</button></div>')}
-  function sendingView(){view('<div class="ti-spin" aria-hidden="true"></div><h2 id="ti-title">Sending your work…</h2><p>Please wait. Don\'t close this page.</p>')}
-  function successView(p,data){view('<div class="ti-check" aria-hidden="true">✓</div><h2 id="ti-title">Turned in!</h2><p>Student number <b>'+esc(p.studentNumber)+'</b>, your teacher has your work.</p><p class="ti-receipt">'+esc(when(data.receivedAt||p.submittedAt))+'<br>Receipt code <b>'+esc(receipt(p.submissionId))+'</b></p><div class="ti-actions"><button type="button" class="action" data-close data-focus>Done</button></div>')}
-  function errorText(err){
-    const k=err&&err.kind;
-    if(k==='network')return 'We couldn\'t reach GitHub. Check that you are online, then try again.';
-    if(k==='rate')return 'A lot of students are turning in right now. Wait one minute, then try again.';
-    return 'Your teacher\'s turn-in link isn\'t working right now. Tell your teacher. Your answers are still saved on this computer.';
-  }
-  function errorView(err){
-    view('<h2 id="ti-title">Not turned in yet</h2><p>'+esc(errorText(err))+'</p>'+
-      '<details class="ti-details"><summary>Details for your teacher</summary><code>'+esc(((err&&err.status)?'Error '+err.status+': ':'')+((err&&err.message)||err))+'</code></details>'+
-      '<div class="ti-actions"><button type="button" class="action secondary" data-close>Close</button><button type="button" class="action secondary" data-pdf>Save as PDF instead</button><button type="button" class="action turnin" data-retry data-focus>Try again</button></div>')}
-  async function send(retry){
-    if(busy)return;
-    let payload;
-    if(retry&&state.pending){payload=state.pending}
-    else{
-      const box=dlg.querySelector('#ti-number');const n=studentNumber(box?box.value:state.number);
-      if(!n){if(retry){confirmView();return}const e=dlg.querySelector('#ti-err');if(e)e.textContent='Type your student number from 1 to '+CLASS_SIZE+'.';if(box)box.focus();return}
-      state.number=String(n);const top=document.getElementById('student');if(top)top.value=String(n);
-      if(!classKey()||!GitHubStore.repo()){save();noKeyView();return}
-      payload=buildPayload('submission');state.pending=payload;save();
-    }
-    if(!classKey()||!GitHubStore.repo()){noKeyView();return}
-    busy=true;lastError=null;sendingView();
-    try{
-      const data=await GitHubStore.createTurnIn(payload,classKey());
-      state.submissions=(state.submissions||[]).concat([{id:payload.submissionId,at:data.receivedAt||payload.submittedAt}]);
-      state.pending=null;save();successView(payload,data);
-    }catch(err){lastError=err;errorView(err)}
-    finally{busy=false;paintStatus()}
-  }
-  dlg.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
-  dlg.addEventListener('click',e=>{
-    const b=e.target.closest('button');if(!b||busy)return;
-    if(b.hasAttribute('data-close'))dlg.close();
-    else if(b.hasAttribute('data-send'))send(false);
-    else if(b.hasAttribute('data-retry'))send(true);
-    else if(b.hasAttribute('data-pdf')){dlg.close();document.getElementById('print').click()}
-    else if(b.dataset.go){dlg.close();const dot=document.querySelectorAll('.nav-dot')[Number(b.dataset.go)-1];if(dot)dot.click()}
-  });
-  dlg.addEventListener('input',e=>{if(e.target.id==='ti-number')e.target.value=e.target.value.replace(/\D/g,'').slice(0,2)});
-  dlg.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='ti-number'){e.preventDefault();send(false)}});
-  btn.addEventListener('click',()=>{if(busy)return;lastError=null;confirmView();if(dlg.showModal)dlg.showModal();else dlg.setAttribute('open','')});
-  paintStatus();
-})();
-</script></body></html>
+</script><script src="turnin.js"></script></body></html>

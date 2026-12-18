@@ -7,6 +7,7 @@
   const CFG = global.ASSESSMENT_CONFIG || {};
   const API = String(CFG.apiBase || 'https://api.github.com').replace(/\/+$/, '');
   const WORKSHEET_KEY = 'fractions-class-key';
+  const WORKSHEET_CLASS = 'fractions-class-id';
   const MARK = 'fractions-turnin v1';
 
   function repo() {
@@ -17,22 +18,44 @@
     return m ? m[1] + '/' + r : '';
   }
   function owner() { return repo().split('/')[0] || ''; }
+
+  /** The teacher's classes from config.js, for example [{id:'1', name:'Class 1', size:21}, …]. */
+  function classes() {
+    const list = Array.isArray(CFG.classes) && CFG.classes.length ? CFG.classes : [{ id: 1, name: 'My class', size: CFG.classSize }];
+    const seen = new Set();
+    return list.map((c, i) => {
+      let id = String(c && c.id != null ? c.id : i + 1).replace(/[^A-Za-z0-9_]/g, '').slice(0, 20) || String(i + 1);
+      while (seen.has(id)) id += '_';
+      seen.add(id);
+      return { id, name: String((c && c.name) || ('Class ' + (i + 1))).slice(0, 40), size: Math.max(1, Math.min(99, Number(c && c.size) || Number(CFG.classSize) || 21)) };
+    });
+  }
+  function classById(id) { return classes().find(c => c.id === String(id)) || null; }
+
   function siteBase() { return global.location.origin + global.location.pathname.replace(/[^/]*$/, ''); }
-  function studentLink(key) { return siteBase() + '#key=' + encodeURIComponent(key); }
+  function studentLink(key, classId) { return siteBase() + '#key=' + encodeURIComponent(key) + (classId ? '&class=' + encodeURIComponent(classId) : ''); }
   function dashboardLink(key) { return siteBase() + 'teacher.html#key=' + encodeURIComponent(key); }
   function looksLikeKey(k) { return /^[A-Za-z0-9_]{20,255}$/.test(String(k || '').trim()); }
 
-  /** Reads "#key=…" from the address, then removes it so it isn't copied or bookmarked by accident. */
-  function takeKeyFromLink() {
-    const m = (global.location.hash || '').match(/^#(?:.*&)?key=([^&]+)/);
-    if (!m) return '';
-    let key = m[1];
-    try { key = decodeURIComponent(m[1]); } catch (e) { /* keep raw */ }
-    try { global.history.replaceState(null, '', global.location.pathname + global.location.search); } catch (e) { /* ignore */ }
-    return String(key).trim();
+  /** Reads "#key=…&class=…" from the address, then removes it so it isn't copied or bookmarked by accident. */
+  function takeLinkParams() {
+    const h = global.location.hash || '';
+    const get = name => {
+      const m = h.match(new RegExp('^#(?:.*&)?' + name + '=([^&]+)'));
+      if (!m) return '';
+      try { return decodeURIComponent(m[1]).trim(); } catch (e) { return m[1].trim(); }
+    };
+    const key = get('key'), cls = get('class');
+    if (key || cls) { try { global.history.replaceState(null, '', global.location.pathname + global.location.search); } catch (e) { /* ignore */ } }
+    return { key, cls };
   }
-  function worksheetKey() { try { return global.localStorage.getItem(WORKSHEET_KEY) || ''; } catch (e) { return ''; } }
-  function saveWorksheetKey(k) { try { global.localStorage.setItem(WORKSHEET_KEY, k); } catch (e) { /* ignore */ } }
+  function takeKeyFromLink() { return takeLinkParams().key; }
+  const read = k => { try { return global.localStorage.getItem(k) || ''; } catch (e) { return ''; } };
+  const write = (k, v) => { try { global.localStorage.setItem(k, v); } catch (e) { /* ignore */ } };
+  function worksheetKey() { return read(WORKSHEET_KEY); }
+  function saveWorksheetKey(k) { write(WORKSHEET_KEY, k); }
+  function worksheetClass() { return read(WORKSHEET_CLASS); }
+  function saveWorksheetClass(id) { write(WORKSHEET_CLASS, String(id)); }
 
   function fail(message, kind, status) { const e = new Error(message); e.kind = kind; e.status = status || 0; return e; }
   async function call(method, path, key, body) {
@@ -62,9 +85,11 @@
   function issueFor(p) {
     const s = p.clientScore || {};
     const json = JSON.stringify(p).replace(/`/g, '\\u0060'); // keeps the code block intact whatever a student types
+    const cls = String(p.className || '').replace(/[^A-Za-z0-9 '.-]/g, '').slice(0, 40);
+    const who = (cls ? cls + ', student ' : 'Student ') + Number(p.studentNumber);
     return {
-      title: 'Student ' + p.studentNumber + ' turned in (receipt ' + receiptOf(p.submissionId) + ')',
-      body: '**Student ' + p.studentNumber + '** turned in ' + (p.assessmentTitle || 'the worksheet') + '.\n\n' +
+      title: who + ' turned in (receipt ' + receiptOf(p.submissionId) + ')',
+      body: '**' + who + '** turned in ' + (p.assessmentTitle || 'the worksheet') + '.\n\n' +
         '- Score: ' + s.correct + ' of ' + s.total + ' auto-scored questions\n' +
         '- Questions answered: ' + p.answeredCount + ' of ' + p.questionCount + '\n' +
         '- Receipt: ' + receiptOf(p.submissionId) + '\n\n' +
@@ -100,7 +125,8 @@
   }
 
   global.GitHubStore = {
-    repo, owner, siteBase, studentLink, dashboardLink, looksLikeKey, takeKeyFromLink, worksheetKey, saveWorksheetKey,
+    repo, owner, classes, classById, siteBase, studentLink, dashboardLink, looksLikeKey, takeLinkParams, takeKeyFromLink,
+    worksheetKey, saveWorksheetKey, worksheetClass, saveWorksheetClass,
     createTurnIn, listTurnIns, repoInfo, removeTurnIn, parseIssue, issueFor, receiptOf
   };
 })(window);

@@ -1,10 +1,10 @@
 # Topic 12 & 13 Fractions: worksheet + Teacher Dashboard
 
-Students open the worksheet from your class link, type their **student number (1 to 21)**, and click **Turn in to my teacher**. Each turn-in is saved in your **private** GitHub repository `fractions-assessment-answers`. The **Teacher Dashboard** shows exactly what each number turned in: every answer choice, number line, symbol and written explanation. No names are collected.
+You have two classes of 21. Students open the worksheet from **their class's link**, type their **student number (1 to 21)**, and click **Turn in to my teacher**. Each turn-in is saved in your **private** GitHub repository `fractions-assessment-answers`. The **Teacher Dashboard** has a **Class 1 / Class 2** switch and shows exactly what each number in each class turned in: every answer choice, number line, symbol and written explanation. No names are collected.
 
 | Page | Who uses it | Address once GitHub Pages is on |
 |---|---|---|
-| `index.html` | Students, through the class link | Copy it from **Class links** in the dashboard |
+| `index.html` | Students, through their class's link | Copy each class's link from **Class links** in the dashboard |
 | `teacher.html` | You | https://tcavalovitch.github.io/fractions-assessment/teacher.html |
 
 To look around before any student turns in, open https://tcavalovitch.github.io/fractions-assessment/teacher.html?sample. It shows made-up students.
@@ -15,7 +15,7 @@ To look around before any student turns in, open https://tcavalovitch.github.io/
 2. **Create the private answers repository**: [create fractions-assessment-answers](https://github.com/new?name=fractions-assessment-answers&visibility=private). Keep it **Private**.
 3. **Make the answers key**: [make the key](https://github.com/settings/personal-access-tokens/new?name=Fractions%20answers&description=Lets%20the%20fractions%20worksheet%20save%20turn-ins&expires_in=366&issues=write). The name, a one-year expiry and **Issues: Read and write** are filled in. Under **Repository access**, choose **Only select repositories** and pick **fractions-assessment-answers**. Click **Generate token** and copy it. It starts with `github_pat_`.
 4. **Open the dashboard** (`teacher.html`), paste the key, and click **Open dashboard**.
-5. Click **Class links**. Post the **student link** in Canvas. Bookmark your **private dashboard link**, which opens the dashboard without typing the key.
+5. Click **Class links**. Post **Class 1's student link** in Class 1's Canvas and **Class 2's student link** in Class 2's Canvas. Bookmark your **private dashboard link**, which opens the dashboard without typing the key.
 
 ## How the key keeps answers private
 
@@ -29,7 +29,8 @@ To look around before any student turns in, open https://tcavalovitch.github.io/
 
 ## What the Teacher Dashboard shows
 
-- **Class grid:** all 21 student numbers, one square per question, showing the letter or symbol each student chose. Wrong answers are solid red, written answers to read are marked ✎, and numbers that haven't turned in say so. Click any square to jump to that answer.
+- **Class switch:** buttons at the top for Class 1 and Class 2, each showing how many have turned in. Everything below them (the grid, By question, CSV and Print all) follows the class you pick. Your choice is remembered on your computer.
+- **Class grid:** all 21 student numbers in that class, one square per question, showing the letter or symbol each student chose. Wrong answers are solid red, written answers to read are marked ✎, and numbers that haven't turned in say so. Click any square to jump to that answer.
 - **Student page:** the whole worksheet as the student left it. It shows their choice next to the correct one, their number line next to an answer key, their two fractions, and their written explanations. It also shows how long they took, how many times they checked their automatic score (and whether their score went up after), every turn-in if they sent more than one, and a link to the issue on GitHub.
 - **By question:** how the class answered each question, which numbers picked each wrong answer, every number line side by side, and all written explanations together.
 - **Download CSV** for a gradebook, **Print** for one student, **Print all** for everyone.
@@ -42,7 +43,7 @@ Open that student in the dashboard and click **Remove this turn-in**. This close
 ## Settings (`config.js`)
 
 - `answersRepo`: the private repository that stores turn-ins (`tcavalovitch/fractions-assessment-answers`).
-- `classSize`: students type a number from 1 to this number (21).
+- `classes`: your classes, each with a name and size (`Class 1` and `Class 2`, 21 each). You can rename them, for example `'Morning class'`. Each class gets its own student link.
 - `showScoreBeforeSubmit`: `true` lets students click **Calculate automatic score** before turning in, as in the original. Set it to `false` to hide that button.
 
 ## Changing questions
@@ -51,7 +52,9 @@ Questions, pictures, the answer key and scoring live in `fractions-bank.js`. The
 
 ## If something doesn't work
 
-- **A student sees "This link can't turn in work":** they opened the plain address. Give them the class link. Their answers stay saved on their computer.
+- **A student sees "This link can't turn in work":** they opened the plain address. Give them their class's link. Their answers stay saved on their computer.
+- **A student opened a link without a class:** the turn-in box asks them to tap Class 1 or Class 2.
+- **"No class" appears in the class switch:** those turn-ins were made before classes were added. Remove them if they were tests.
 - **A student sees "Your teacher's turn-in link isn't working":** the key expired or was deleted. Make a new key and post the new student link. The **Details for your teacher** section shows the error.
 - **The dashboard says it can't find the repository:** check that `fractions-assessment-answers` exists and that the key was given access to it.
 - **Nothing reaches GitHub at school:** ask your IT team to allow `api.github.com`.
@@ -63,6 +66,7 @@ Questions, pictures, the answer key and scoring live in `fractions-bank.js`. The
 index.html          student worksheet
 teacher.html        Teacher Dashboard
 config.js           settings (no keys or passwords)
+turnin.js           the worksheet's Turn in button (class, number, sending)
 fractions-bank.js   questions, answer key, scoring (shared)
 github-store.js     saves and reads turn-ins in the private repository
 dashboard.js        Teacher Dashboard

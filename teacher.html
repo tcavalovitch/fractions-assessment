@@ -314,6 +314,15 @@ dialog::backdrop{background:#121a33a0}
 .banner.danger{background:var(--bad-wash);color:var(--bad-ink)}
 .gh-links{display:flex;gap:6px 14px;align-items:center;flex-wrap:wrap;margin:6px 0 0;font-size:14px}
 .cgrid td.miss-note{text-align:left;padding-left:12px;font-style:italic}
+.classbar{display:flex;gap:8px;margin:0 0 14px;flex-wrap:wrap}
+.classbar button{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:170px;padding:10px 16px;border-radius:12px;border:1.5px solid var(--rule-2);background:var(--paper);cursor:pointer;text-align:left}
+.classbar button b{font-size:17px;font-weight:800;color:var(--ink)}
+.classbar button span{font-size:13px;color:var(--ink-2)}
+.classbar button:hover{border-color:var(--ink-3)}
+.classbar button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-wash);box-shadow:inset 0 0 0 1px var(--accent)}
+.classbar button[aria-pressed="true"] b{color:var(--accent-ink)}
+.cls-tag{display:inline-block;vertical-align:middle;font-size:14px;font-weight:800;color:var(--accent-ink);background:var(--accent-wash);border-radius:8px;padding:3px 10px;margin-left:8px;letter-spacing:0}
+.dlg .copyrow+p{margin-top:2px}
 .drop{display:block;cursor:pointer}
 
 .print-only{display:none}
@@ -334,7 +343,7 @@ dialog::backdrop{background:#121a33a0}
 }
 @media print{
   html,body{background:#fff}
-  .top .source,.bar,.tools,.pager,.filters,.crumb,.raw,.banner,.no-print,dialog{display:none!important}
+  .top .source,.bar,.tools,.pager,.filters,.crumb,.raw,.banner,.no-print,.classbar,dialog{display:none!important}
   main{padding:0;max-width:none}
   .qcard,.drow,.text-card,.line-card{break-inside:avoid}
   .qcard,.panel,.grid-card,.qlist,.dist,.stu-facts,.facts,.qdetail{border-color:#bbb}
@@ -358,11 +367,7 @@ dialog::backdrop{background:#121a33a0}
 <dialog id="dlg-links" aria-labelledby="links-title">
   <div class="dlg">
     <h2 id="links-title">Class links</h2>
-    <p class="lab">Student link: post this in Canvas</p>
-    <div class="copyrow"><input id="link-student" readonly aria-label="Student link"><button class="btn" type="button" data-copy="link-student">Copy</button></div>
-    <p>Students open the worksheet from this link. It carries the answers key, so share it only with your class.</p>
-    <p class="lab">Your private dashboard link: bookmark it, don't share it</p>
-    <div class="copyrow"><input id="link-dash" readonly aria-label="Private dashboard link"><button class="btn" type="button" data-copy="link-dash">Copy</button></div>
+    <div id="links-body"></div>
     <p class="mini-note" id="links-msg" role="status"></p>
     <div class="actions"><button class="btn" type="button" data-close>Close</button></div>
   </div>

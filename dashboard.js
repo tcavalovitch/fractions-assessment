@@ -8,7 +8,7 @@
   const G = window.GitHubStore;
   const CFG = window.ASSESSMENT_CONFIG || {};
   const N = B.count;
-  const CLASS = Math.max(1, Math.min(99, Number(CFG.classSize) || 21));
+  const CLASSES = G.classes();
   const REFRESH_MS = 45000;
   const app = document.getElementById('app');
   const sourceEl = document.getElementById('source');
@@ -29,11 +29,11 @@
   }
   const LOCAL = makeStore(() => window.localStorage);
   const SESSION = makeStore(() => window.sessionStorage);
-  const K = { key: 'fractionsDash.key', auto: 'fractionsDash.autoRefresh', sort: 'fractionsDash.sort' };
+  const K = { key: 'fractionsDash.key', auto: 'fractionsDash.autoRefresh', sort: 'fractionsDash.sort', cls: 'fractionsDash.class' };
   const savedKey = () => SESSION.get(K.key, null) || LOCAL.get(K.key, null);
 
   const S = {
-    source: null, entries: [], subs: [], students: [], skipped: 0, fileCount: 0, repoUrl: '', repoPublic: false, loadedAt: null,
+    source: null, entries: [], subs: [], all: [], students: [], cls: LOCAL.get(K.cls, CLASSES[0].id), skipped: 0, fileCount: 0, repoUrl: '', repoPublic: false, loadedAt: null,
     sort: LOCAL.get(K.sort, 'number'), qsort: 'order', filter: 'all', attemptSel: {},
     newIds: new Set(), timer: null, loading: false, refreshError: '', pendingRender: false
   };
@@ -58,7 +58,7 @@
   const STATUS_TEXT = { correct: 'Correct', wrong: 'Not correct', blank: 'Blank', review: 'Read and grade' };
   const STATUS_ICON = { correct: '✓', wrong: '✗', blank: '–', review: '✎' };
   const kindOf = i => (B.special[i] ? B.special[i].kind : 'choice');
-  const label = key => key === 'x' ? 'No number' : 'Student ' + key;
+  const label = x => x && x.num ? 'Student ' + x.num : 'No number';
   const repoName = () => G.repo() || ('YOUR-USERNAME/' + String(CFG.answersRepo || 'fractions-assessment-answers').split('/').pop());
 
   /* ---------- reading turn-ins ---------- */
@@ -87,11 +87,12 @@
     const r = p.responses;
     const responses = { answers: r.answers || {}, writing: r.writing || {}, lines: r.lines || {}, symbols: r.symbols || {} };
     const num = numberOf(p);
+    const cls = (p.classId != null ? String(p.classId).replace(/[^A-Za-z0-9_]/g, '').slice(0, 20) : '') || 'none';
     const when = toDate(e.receivedAt) || toDate(p.submittedAt) || toDate(p.savedAt);
-    const id = String(p.submissionId || ('file:' + (num || 'x') + ':' + (p.submittedAt || p.savedAt || e.fileName || '')));
+    const id = String(p.submissionId || ('file:' + cls + ':' + (num || 'x') + ':' + (p.submittedAt || p.savedAt || e.fileName || '')));
     const raw = Object.assign({}, p); delete raw.student; // never show a name, even from an old backup
     return {
-      id, num, key: num ? String(num) : 'x', receivedAt: when, startedAt: toDate(p.startedAt),
+      id, num, cls, key: cls + '-' + (num || 'x'), receivedAt: when, startedAt: toDate(p.startedAt),
       scoreChecks: (Array.isArray(p.scoreChecks) ? p.scoreChecks : []).filter(c => c && typeof c === 'object')
         .map(c => ({ at: toDate(c.at), correct: Number(c.correct) || 0, total: Number(c.total) || 0, via: c.via === 'print' ? 'print' : 'check' })),
       origin: e.origin || 'file', fileName: e.fileName || '', issueNumber: e.issueNumber || null, issueUrl: e.issueUrl || '',
@@ -104,7 +105,7 @@
     const out = [];
     map.forEach((list, key) => {
       list.sort((a, b) => (a.receivedAt || 0) - (b.receivedAt || 0));
-      out.push({ key, num: list[0].num, attempts: list, latest: list[list.length - 1] });
+      out.push({ key, num: list[0].num, cls: list[0].cls, attempts: list, latest: list[list.length - 1] });
     });
     return out;
   }
@@ -119,7 +120,30 @@
     });
     const before = new Set(S.subs.map(s => s.id));
     S.newIds = markNew && S.subs.length ? new Set(subs.filter(s => !before.has(s.id)).map(s => s.id)) : new Set();
-    S.entries = entries; S.subs = subs; S.skipped = skipped; S.students = group(subs); S.loadedAt = new Date();
+    S.entries = entries; S.subs = subs; S.skipped = skipped; S.all = group(subs); applyClass(); S.loadedAt = new Date();
+  }
+
+  /* ---------- classes ---------- */
+  function className(id) {
+    const c = CLASSES.find(x => x.id === id);
+    return c ? c.name : id === 'none' ? 'No class' : 'Class ' + id;
+  }
+  function classOptions() { // the classes in config.js, plus any other class found in the turn-ins
+    const opts = CLASSES.map(c => ({ id: c.id, name: c.name, size: c.size }));
+    [...new Set(S.all.map(s => s.cls))].filter(id => !opts.some(o => o.id === id))
+      .forEach(id => opts.push({ id, name: className(id), size: 0 }));
+    return opts;
+  }
+  function currentClass() { const o = classOptions(); return o.find(x => x.id === S.cls) || o[0]; }
+  function applyClass() { const c = currentClass(); S.cls = c.id; S.students = S.all.filter(s => s.cls === c.id); }
+  function setClass(id) { S.cls = String(id); LOCAL.set(K.cls, S.cls); applyClass(); }
+  function classBarHTML() {
+    const opts = classOptions();
+    if (opts.length < 2) return '';
+    return '<nav class="classbar" aria-label="Classes">' + opts.map(o => {
+      const n = S.all.filter(s => s.cls === o.id && (!o.size || (s.num && s.num <= o.size))).length;
+      return '<button type="button" data-cls="' + esc(o.id) + '" aria-pressed="' + (o.id === S.cls) + '"><b>' + esc(o.name) + '</b><span>' + (o.size ? n + ' of ' + o.size : n) + ' turned in</span></button>';
+    }).join('') + '</nav>';
   }
 
   /* ---------- class statistics ---------- */
@@ -152,11 +176,11 @@
     return best;
   }
   function missingNumbers() {
-    const have = new Set(S.students.map(s => s.key));
-    const out = []; for (let n = 1; n <= CLASS; n++) if (!have.has(String(n))) out.push(n);
+    const have = new Set(S.students.map(s => s.num));
+    const out = []; for (let n = 1; n <= currentClass().size; n++) if (!have.has(n)) out.push(n);
     return out;
   }
-  const keyOrder = s => s.key === 'x' ? 1000 : Number(s.key);
+  const keyOrder = s => s.num || 1000;
   function sortedStudents() {
     const list = S.students.slice();
     list.sort((a, b) => {
@@ -216,7 +240,7 @@
   });
   function signOut() {
     stopTimer(); SESSION.del(K.key); LOCAL.del(K.key);
-    Object.assign(S, { source: null, entries: [], subs: [], students: [], skipped: 0, fileCount: 0, repoUrl: '', repoPublic: false, newIds: new Set(), refreshError: '' });
+    Object.assign(S, { source: null, entries: [], subs: [], all: [], students: [], skipped: 0, fileCount: 0, repoUrl: '', repoPublic: false, newIds: new Set(), refreshError: '' });
     if (location.hash && location.hash !== '#/') location.hash = '#/'; else route(true);
   }
   function startSample() {
@@ -228,12 +252,12 @@
   async function removeTurnIn(id) {
     const sub = S.subs.find(s => s.id === id);
     if (!sub || !sub.issueNumber) return;
-    if (!window.confirm('Remove this turn-in from ' + label(sub.key) + '?\n\nIt is closed on GitHub, not deleted. You can reopen it there if you change your mind.')) return;
+    if (!window.confirm('Remove this turn-in from ' + label(sub) + (classOptions().length > 1 ? ' in ' + className(sub.cls) : '') + '?\n\nIt is closed on GitHub, not deleted. You can reopen it there if you change your mind.')) return;
     try {
       await G.removeTurnIn(sub.issueNumber, savedKey());
       delete S.attemptSel[sub.key];
       S.loading = false; await refresh();
-      if (!S.students.some(s => s.key === sub.key)) location.hash = '#/';
+      if (!S.all.some(s => s.key === sub.key)) location.hash = '#/';
       else route(false);
     } catch (e) { window.alert('Couldn\'t remove it. ' + problemText(e).replace(/<[^>]+>/g, '')); }
   }
@@ -267,13 +291,13 @@
     return h;
   }
   function factsHTML() {
-    const st = S.students, avg = classAverage();
-    const inClass = st.filter(s => s.num && s.num <= CLASS).length;
+    const st = S.students, avg = classAverage(), c = currentClass();
+    const inClass = c.size ? st.filter(s => s.num && s.num <= c.size).length : st.length;
     const extra = st.length - inClass;
     const toRead = st.reduce((t, s) => t + s.latest.graded.details.filter(d => d.needsTeacher).length, 0);
     const newest = st.reduce((m, s) => (s.latest.receivedAt && (!m || s.latest.receivedAt > m)) ? s.latest.receivedAt : m, null);
     return '<section class="facts" aria-label="Class summary">' +
-      '<div class="fact"><span class="fact-v">' + inClass + ' of ' + CLASS + '</span><span class="fact-l">students turned in' + (extra ? ' (plus ' + extra + ' with an unexpected number)' : '') + '</span></div>' +
+      '<div class="fact"><span class="fact-v">' + (c.size ? inClass + ' of ' + c.size : inClass) + '</span><span class="fact-l">' + esc(classOptions().length > 1 ? c.name + ' turned in' : 'students turned in') + (extra ? ' (plus ' + extra + ' with an unexpected number)' : '') + '</span></div>' +
       '<div class="fact"><span class="fact-v">' + (avg == null ? '—' : avg + '%') + '</span><span class="fact-l">class average on auto-scored questions</span></div>' +
       '<div class="fact"><span class="fact-v">' + toRead + '</span><span class="fact-l">written answers to read (questions 13 and 20)</span></div>' +
       '<div class="fact"><span class="fact-v">' + esc(newest ? fmtWhen(newest) : '—') + '</span><span class="fact-l">newest turn-in</span></div></section>';
@@ -288,7 +312,7 @@
   }
   function emptyHTML() {
     if (S.source === 'files') return '<div class="empty"><h3>No worksheet answers in these files</h3><p>Choose the .json backup files that students downloaded from the worksheet.</p></div>';
-    return '<div class="empty"><h3>No turn-ins yet</h3><p>When students click <b>Turn in to my teacher</b>, their work shows up here. Leave this page open; it checks for new work every 45 seconds.' +
+    return '<div class="empty"><h3>No turn-ins yet' + (classOptions().length > 1 ? ' from ' + esc(currentClass().name) : '') + '</h3><p>When students click <b>Turn in to my teacher</b>, their work shows up here. Leave this page open; it checks for new work every 45 seconds.' +
       (S.source === 'github' ? ' Students need the student link from <b>Class links</b>.' : '') + '</p></div>';
   }
 
@@ -304,7 +328,7 @@
   }
   function cellLabel(i, g, sub) {
     const st = statusOf(g);
-    let t = 'Question ' + i + ': ' + label(sub.key) + ' ';
+    let t = 'Question ' + i + ': ' + label(sub) + ' ';
     if (st === 'blank') t += 'left it blank.';
     else if (st === 'review') t += 'wrote an answer for you to read.';
     else t += 'answered ' + g.text + (st === 'correct' ? '. Correct.' : '. Not correct; the answer is ' + B.keyText(i) + '.');
@@ -318,7 +342,7 @@
       return '<td class="cell s-' + st + (d.explanation ? ' has-note' : '') + '"><a href="#/student/' + s.key + '/' + i + '" tabindex="-1" title="' + lab + '" aria-label="' + lab + '">' + cellText(i, d, sub) + '</a></td>';
     }).join('');
     const checks = sub.scoreChecks.length;
-    return '<tr' + (isNew ? ' class="is-new"' : '') + '><th class="c-name" scope="row"><div class="nm"><a href="#/student/' + s.key + '">' + esc(label(s.key)) + '</a>' +
+    return '<tr' + (isNew ? ' class="is-new"' : '') + '><th class="c-name" scope="row"><div class="nm"><a href="#/student/' + s.key + '">' + esc(label(s)) + '</a>' +
       (s.attempts.length > 1 ? '<span class="tries" title="Turned in ' + s.attempts.length + ' times. Showing the newest.">' + s.attempts.length + ' tries</span>' : '') +
       (isNew ? '<span class="newtag">New</span>' : '') + '</div></th>' +
       '<td class="c-score">' + g.correct + '<span>/' + g.total + '</span></td>' + cells +
@@ -343,9 +367,9 @@
     const list = sortedStudents(), missing = missingNumbers();
     let body = '';
     if (S.sort === 'number') {
-      const byKey = new Map(list.map(s => [s.key, s]));
-      for (let n = 1; n <= CLASS; n++) body += byKey.has(String(n)) ? rowHTML(byKey.get(String(n))) : missingRow(n);
-      list.filter(s => !s.num || s.num > CLASS).forEach(s => { body += rowHTML(s); });
+      const size = currentClass().size, byNum = new Map(list.filter(s => s.num).map(s => [s.num, s]));
+      for (let n = 1; n <= size; n++) body += byNum.has(n) ? rowHTML(byNum.get(n)) : missingRow(n);
+      list.filter(s => !s.num || s.num > size).forEach(s => { body += rowHTML(s); });
     } else {
       body = list.map(rowHTML).join('') + (missing.length ? '<tr class="missing-head"><th colspan="' + (N + 4) + '">Not turned in yet (' + missing.length + ')</th></tr>' + missing.map(missingRow).join('') : '');
     }
@@ -357,7 +381,7 @@
       '<tbody>' + body + '</tbody>' + foot + '</table></div></section>';
   }
   function renderGrid() {
-    app.innerHTML = banners() + factsHTML() + tabsHTML('grid') + (S.students.length ? '' : emptyHTML()) + '<div id="grid-slot">' + gridTableHTML() + '</div>';
+    app.innerHTML = banners() + classBarHTML() + factsHTML() + tabsHTML('grid') + (S.students.length ? '' : emptyHTML()) + '<div id="grid-slot">' + gridTableHTML() + '</div>';
   }
   function refreshGridSlot() { const slot = $('#grid-slot'); if (slot) slot.innerHTML = gridTableHTML(); }
 
@@ -372,12 +396,12 @@
       const miss = !r.st.auto ? esc(plural(r.st.review, 'answer')) + ' to read' : r.miss ? '<b>' + frac(r.miss.k) + '</b> (' + r.miss.n + ')' + (blanks ? ', ' + blanks + ' blank' : '') : (!r.st.n ? '' : blanks ? 'No wrong answers, ' + blanks + ' blank' : 'None');
       return '<a class="qrow" href="#/question/' + r.i + '"><span class="qnum">' + r.i + '</span><span class="qstem">' + frac(B.stems[r.i]) + '</span>' + meter + '<span class="qpct">' + pct + '</span><span class="qmiss">' + miss + '</span></a>';
     }).join('');
-    app.innerHTML = banners() + factsHTML() + tabsHTML('questions') + (S.students.length ? '' : emptyHTML()) +
+    app.innerHTML = banners() + classBarHTML() + factsHTML() + tabsHTML('questions') + (S.students.length ? '' : emptyHTML()) +
       '<section class="qlist"><div class="qlist-head"><span>#</span><span>Question</span><span class="meter-h">Share of the class correct</span><span></span><span class="qmiss">Most common wrong answer</span></div>' + body + '</section>';
   }
   function namesHTML(list, i) {
     if (!list.length) return '<span class="none">No one</span>';
-    return list.slice().sort((a, b) => keyOrder(a) - keyOrder(b)).map(s => '<a href="#/student/' + s.key + '/' + i + '">' + esc(label(s.key)) + '</a>').join('');
+    return list.slice().sort((a, b) => keyOrder(a) - keyOrder(b)).map(s => '<a href="#/student/' + s.key + '/' + i + '">' + esc(label(s)) + '</a>').join('');
   }
   function distRow(lab, list, max, isKey, i) {
     const w = max ? Math.round(list.length / max * 100) : 0;
@@ -424,7 +448,7 @@
     const summary = issues.size ? '<p class="key">' + [...issues.entries()].map(([k, n]) => esc(k) + ': ' + n).join('; ') + '.</p>' : '';
     return '<h3 class="subhead">Each student\'s number line, mistakes first</h3>' + summary + '<div class="lines-grid">' + items.map(x => {
       const st = statusOf(x.g);
-      return '<a class="line-card s-' + st + '" href="#/student/' + x.s.key + '/' + i + '"><div class="who"><span>' + esc(label(x.s.key)) + '</span><span class="qstatus">' + STATUS_ICON[st] + ' ' + STATUS_TEXT[st] + '</span></div>' + numberLineSVG(x.line, sp, true) + '</a>';
+      return '<a class="line-card s-' + st + '" href="#/student/' + x.s.key + '/' + i + '"><div class="who"><span>' + esc(label(x.s)) + '</span><span class="qstatus">' + STATUS_ICON[st] + ' ' + STATUS_TEXT[st] + '</span></div>' + numberLineSVG(x.line, sp, true) + '</a>';
     }).join('') + '</div>';
   }
   function fractionsList(i) {
@@ -432,7 +456,7 @@
     items.sort((a, b) => (a.g.correct - b.g.correct) || keyOrder(a.s) - keyOrder(b.s));
     return '<h3 class="subhead">Each student\'s two fractions, mistakes first</h3><div class="text-list">' + items.map(x => {
       const st = statusOf(x.g);
-      return '<div class="text-card s-' + st + '"><div class="who"><a href="#/student/' + x.s.key + '/' + i + '">' + esc(label(x.s.key)) + '</a><span class="qstatus">' + STATUS_ICON[st] + ' ' + STATUS_TEXT[st] + '</span></div>' + fractionsHTML(x.s.latest.responses.writing[i]) + '</div>';
+      return '<div class="text-card s-' + st + '"><div class="who"><a href="#/student/' + x.s.key + '/' + i + '">' + esc(label(x.s)) + '</a><span class="qstatus">' + STATUS_ICON[st] + ' ' + STATUS_TEXT[st] + '</span></div>' + fractionsHTML(x.s.latest.responses.writing[i]) + '</div>';
     }).join('') + '</div>';
   }
   function textList(i, title) {
@@ -441,12 +465,12 @@
     const blank = items.filter(x => !x.t).sort((a, b) => keyOrder(a.s) - keyOrder(b.s));
     return '<h3 class="subhead">' + esc(title) + '</h3><div class="text-list">' + written.map(x => {
       const side = kindOf(i) === 'symbol' ? '<span class="qstatus">' + esc(x.g.text || 'No symbol') + '</span>' : '<span class="wc">' + plural(words(x.t), 'word') + '</span>';
-      return '<div class="text-card ' + (kindOf(i) === 'symbol' ? 's-' + statusOf(x.g) : '') + '"><div class="who"><a href="#/student/' + x.s.key + '/' + i + '">' + esc(label(x.s.key)) + '</a>' + side + '</div><blockquote class="written">' + esc(x.t) + '</blockquote></div>';
-    }).join('') + '</div>' + (blank.length ? '<p class="key">Left blank: ' + blank.map(x => '<a href="#/student/' + x.s.key + '/' + i + '">' + esc(label(x.s.key)) + '</a>').join(', ') + '</p>' : '');
+      return '<div class="text-card ' + (kindOf(i) === 'symbol' ? 's-' + statusOf(x.g) : '') + '"><div class="who"><a href="#/student/' + x.s.key + '/' + i + '">' + esc(label(x.s)) + '</a>' + side + '</div><blockquote class="written">' + esc(x.t) + '</blockquote></div>';
+    }).join('') + '</div>' + (blank.length ? '<p class="key">Left blank: ' + blank.map(x => '<a href="#/student/' + x.s.key + '/' + i + '">' + esc(label(x.s)) + '</a>').join(', ') + '</p>' : '');
   }
   function renderQuestion(i) {
     const st = itemStats(i), kind = kindOf(i);
-    const head = '<a class="crumb" href="#/questions">All questions</a><div class="dhead"><div><h2>Question ' + i + '</h2><p class="when">' +
+    const head = '<a class="crumb" href="#/questions">All questions</a><div class="dhead"><div><h2>Question ' + i + (classOptions().length > 1 ? ' <span class="cls-tag">' + esc(currentClass().name) + '</span>' : '') + '</h2><p class="when">' +
       (st.auto ? st.correct + ' of ' + st.n + ' correct (' + st.pct + '%), ' : plural(st.review, 'written answer') + ' to read, ') + st.answered + ' answered</p></div>' +
       '<div class="pager">' + (i > 1 ? '<a class="btn" href="#/question/' + (i - 1) + '">Question ' + (i - 1) + '</a>' : '') + (i < N ? '<a class="btn" href="#/question/' + (i + 1) + '">Question ' + (i + 1) + '</a>' : '') + '</div></div>';
     const detail = '<section class="qdetail"><div class="q-prompt">' + frac(B.stems[i]) + '</div>' + visualHTML(i) +
@@ -549,13 +573,13 @@
       ? '<label class="field att">Turn-in<select data-action="attempt" data-key="' + esc(s.key) + '">' + s.attempts.map((a, k) => '<option value="' + (k + 1) + '"' + (k + 1 === ai ? ' selected' : '') + '>' + (k + 1) + ' of ' + s.attempts.length + (k + 1 === s.attempts.length ? ' (newest)' : '') + ', ' + esc(fmtWhen(a.receivedAt)) + '</option>').join('') + '</select></label>'
       : '';
     const pager = nav ? '<div class="pager">' + attemptPicker +
-      (nav.prev ? '<a class="btn" href="#/student/' + nav.prev.key + '">' + esc(label(nav.prev.key)) + '</a>' : '') +
-      (nav.next ? '<a class="btn" href="#/student/' + nav.next.key + '">' + esc(label(nav.next.key)) + '</a>' : '') +
+      (nav.prev ? '<a class="btn" href="#/student/' + nav.prev.key + '">' + esc(label(nav.prev)) + '</a>' : '') +
+      (nav.next ? '<a class="btn" href="#/student/' + nav.next.key + '">' + esc(label(nav.next)) + '</a>' : '') +
       '<button class="btn" data-action="print">Print</button></div>' : '';
     const from = sub.origin === 'file' && sub.fileName ? ', from the file ' + esc(sub.fileName) : '';
     const gh = nav && sub.issueUrl ? '<p class="gh-links"><a href="' + esc(sub.issueUrl) + '" target="_blank" rel="noopener">Open this turn-in on GitHub</a>' +
       (S.source === 'github' ? '<button class="btn small quiet" data-action="remove" data-id="' + esc(sub.id) + '">Remove this turn-in</button>' : '') + '</p>' : '';
-    return '<div class="dhead"><div><h2>' + esc(label(s.key)) + '</h2><p class="when">Turned in ' + esc(fmtFull(sub.receivedAt)) + (sub.receipt ? ', receipt ' + esc(sub.receipt) : '') + from +
+    return '<div class="dhead"><div><h2>' + esc(label(s)) + (classOptions().length > 1 ? ' <span class="cls-tag">' + esc(className(s.cls)) + '</span>' : '') + '</h2><p class="when">Turned in ' + esc(fmtFull(sub.receivedAt)) + (sub.receipt ? ', receipt ' + esc(sub.receipt) : '') + from +
       (s.attempts.length > 1 ? '. Turn-in ' + ai + ' of ' + s.attempts.length : '') + '</p>' + gh + '</div>' + pager + '</div>' +
       '<div class="stu-facts"><div><b>' + g.correct + ' of ' + g.total + '</b><span>auto-scored questions correct (' + g.percent + '%)</span></div>' +
       '<div><b>' + answered + ' of ' + N + '</b><span>questions answered</span></div>' +
@@ -572,12 +596,13 @@
     $$('.filters button', app).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.filter === S.filter)));
   }
   function renderStudent(key, focusQ, scroll) {
-    const s = S.students.find(x => x.key === key);
+    const s = S.all.find(x => x.key === key);
     if (!s) {
-      const n = Number(key);
-      app.innerHTML = banners() + '<a class="crumb" href="#/">Class grid</a><div class="empty"><h3>' + esc(Number.isInteger(n) ? 'Student ' + n + ' hasn\'t turned in yet' : 'No turn-in found') + '</h3><p>Their work shows up here as soon as they click Turn in to my teacher.</p></div>';
+      const n = Number(String(key).split('-').pop());
+      app.innerHTML = banners() + '<a class="crumb" href="#/">Class grid</a><div class="empty"><h3>' + esc(Number.isInteger(n) && n > 0 ? 'Student ' + n + ' hasn\'t turned in yet' : 'No turn-in found') + '</h3><p>Their work shows up here as soon as they click Turn in to my teacher.</p></div>';
       return;
     }
+    if (s.cls !== S.cls) setClass(s.cls);
     const list = sortedStudents(), idx = list.findIndex(x => x.key === key);
     const nav = { prev: idx > 0 ? list[idx - 1] : null, next: idx >= 0 && idx < list.length - 1 ? list[idx + 1] : null };
     let ai = S.attemptSel[key];
@@ -609,7 +634,7 @@
       '<li>Make sure the private repository <b>' + esc(short) + '</b> exists. <a href="' + esc(newRepo) + '" target="_blank" rel="noopener">Create it on GitHub</a> if you haven\'t yet. Keep it <b>Private</b>.</li>' +
       '<li><a href="' + esc(newKey) + '" target="_blank" rel="noopener">Make the answers key on GitHub</a>. The name, the one-year expiry and <b>Issues: Read and write</b> are filled in for you. Under <b>Repository access</b>, choose <b>Only select repositories</b> and pick <b>' + esc(short) + '</b>. Click <b>Generate token</b> and copy it. It starts with <code>github_pat_</code>.</li>' +
       '<li>Paste the key above and click <b>Open dashboard</b>.</li>' +
-      '<li>Click <b>Class links</b> and post the <b>student link</b> in Canvas. Bookmark your <b>private dashboard link</b>.</li></ol>' +
+      '<li>Click <b>Class links</b> and post each class\'s <b>student link</b> in that class\'s Canvas. Bookmark your <b>private dashboard link</b>.</li></ol>' +
       '<p class="mini-note">The key only works on ' + esc(short) + ', and only for turn-ins. It never goes into your public site. Students get it inside the student link, so share that link only with your class. When the key expires in a year, make a new one and post the new student link.</p></div></details></section>';
     const box = $('#key'); if (box) box.focus();
   }
@@ -617,13 +642,18 @@
   /* ---------- class links dialog ---------- */
   function openLinks() {
     const key = savedKey(); if (!key) return;
-    $('#link-student').value = G.studentLink(key);
-    $('#link-dash').value = G.dashboardLink(key);
+    const many = CLASSES.length > 1;
+    $('#links-body').innerHTML = CLASSES.map(c =>
+      '<p class="lab">' + (many ? esc(c.name) + ': student link (post it in ' + esc(c.name) + '\'s Canvas)' : 'Student link: post this in Canvas') + '</p>' +
+      '<div class="copyrow"><input id="link-c-' + esc(c.id) + '" readonly aria-label="' + esc(c.name) + ' student link" value="' + esc(G.studentLink(key, c.id)) + '"><button class="btn" type="button" data-copy="link-c-' + esc(c.id) + '">Copy</button></div>').join('') +
+      '<p>Students open the worksheet from their class link, so their work is filed under the right class. Each link carries the answers key, so share it only with that class.</p>' +
+      '<p class="lab">Your private dashboard link: bookmark it, don\'t share it</p>' +
+      '<div class="copyrow"><input id="link-dash" readonly aria-label="Private dashboard link" value="' + esc(G.dashboardLink(key)) + '"><button class="btn" type="button" data-copy="link-dash">Copy</button></div>';
     $('#links-msg').textContent = '';
     $('#dlg-links').showModal();
   }
   async function copyField(id) {
-    const box = $('#' + id), msg = $('#links-msg');
+    const box = document.getElementById(id), msg = $('#links-msg');
     try { await navigator.clipboard.writeText(box.value); msg.textContent = 'Copied.'; }
     catch (e) { box.focus(); box.select(); msg.textContent = 'Press Ctrl+C (or Cmd+C) to copy the selected link.'; }
   }
@@ -665,20 +695,21 @@
     return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   }
   function exportCSV() {
-    const head = ['Student number', 'Turned in', 'Turn-ins', 'Score', 'Out of', 'Percent', 'Questions answered', 'Score checks', 'Receipt'].concat(Array.from({ length: N }, (_, k) => 'Q' + (k + 1)));
-    const byKey = new Map(S.students.map(s => [s.key, s]));
-    const keys = []; for (let n = 1; n <= CLASS; n++) keys.push(String(n));
-    S.students.forEach(s => { if (!keys.includes(s.key)) keys.push(s.key); });
-    const rows = keys.map(k => {
-      const s = byKey.get(k);
-      if (!s) return [k, 'Not turned in'];
+    const c = currentClass();
+    const head = ['Class', 'Student number', 'Turned in', 'Turn-ins', 'Score', 'Out of', 'Percent', 'Questions answered', 'Score checks', 'Receipt'].concat(Array.from({ length: N }, (_, k) => 'Q' + (k + 1)));
+    const rowFor = s => {
       const sub = s.latest, g = sub.graded;
-      return [k === 'x' ? 'No number' : k, sub.receivedAt ? sub.receivedAt.toLocaleString() : '', s.attempts.length, g.correct, g.total, g.percent, g.details.filter(d => d.answered).length, sub.scoreChecks.length, sub.receipt]
+      return [className(s.cls), s.num || 'No number', sub.receivedAt ? sub.receivedAt.toLocaleString() : '', s.attempts.length, g.correct, g.total, g.percent, g.details.filter(d => d.answered).length, sub.scoreChecks.length, sub.receipt]
         .concat(g.details.map(d => { const st = statusOf(d); return STATUS_ICON[st] + ' ' + (st === 'blank' ? 'blank' : d.text) + (d.explanation ? ' | Explanation: ' + d.explanation : ''); }));
-    });
+    };
+    const byNum = new Map(S.students.filter(s => s.num).map(s => [s.num, s]));
+    const rows = [];
+    for (let n = 1; n <= c.size; n++) rows.push(byNum.has(n) ? rowFor(byNum.get(n)) : [c.name, n, 'Not turned in']);
+    S.students.filter(s => !s.num || s.num > c.size || !c.size).forEach(s => rows.push(rowFor(s)));
     const text = '\ufeff' + [head].concat(rows).map(r => r.map(csvCell).join(',')).join('\r\n');
     const d = new Date(), stamp = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-    downloadFile(text, 'Fractions turn-ins ' + stamp + '.csv', 'text/csv;charset=utf-8');
+    const tag = classOptions().length > 1 ? c.name.replace(/[^A-Za-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim() + ' ' : '';
+    downloadFile(text, 'Fractions turn-ins ' + tag + stamp + '.csv', 'text/csv;charset=utf-8');
   }
   function printAll() {
     const area = $('#print-area');
@@ -745,9 +776,10 @@
 
   /* ---------- events ---------- */
   document.addEventListener('click', e => {
-    const t = e.target.closest('[data-action],[data-sort],[data-filter],[data-copy]');
+    const t = e.target.closest('[data-action],[data-sort],[data-filter],[data-copy],[data-cls]');
     if (!t) return;
     if (t.dataset.copy) { copyField(t.dataset.copy); return; }
+    if (t.dataset.cls) { setClass(t.dataset.cls); if (parseHash().view === 'student') location.hash = '#/'; else route(false); return; }
     if (t.dataset.sort) { S.sort = t.dataset.sort; LOCAL.set(K.sort, S.sort); const sel = $('#sort'); if (sel) sel.value = S.sort; refreshGridSlot(); return; }
     if (t.dataset.filter) { S.filter = t.dataset.filter; applyFilter(); return; }
     const a = t.dataset.action;
